@@ -1,0 +1,106 @@
+<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Editor de Patios · Demo</title>
+<style>
+:root{--bg:#fff;--fg:#1a1a1a;--mut:#666;--bd:#d0d0d0;--ac:#1e6fd9}
+@media(prefers-color-scheme:dark){:root{--bg:#1c1c1c;--fg:#eee;--mut:#aaa;--bd:#444}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+html,body{height:100%;margin:0}body{display:flex;font:14px system-ui,sans-serif;background:var(--bg);color:var(--fg);overflow:hidden}
+#bar{width:190px;flex:none;display:flex;flex-wrap:wrap;align-content:flex-start;gap:5px;padding:8px;border-right:1px solid var(--bd);overflow-y:auto;box-sizing:border-box}
+#bar>*{flex:1 1 100%;box-sizing:border-box}#bar select{width:100%;min-width:0}#bar .h{flex:1 1 22%}#bar .t{flex:1 1 40%;text-align:center;font-size:12px}
+button,select{font:inherit;font-size:13px;padding:4px 6px;border:1px solid var(--bd);border-radius:6px;background:var(--bg);color:var(--fg);cursor:pointer}
+button.act{background:var(--ac);color:#fff;border-color:var(--ac)}.sec{font-size:11px;text-transform:uppercase;color:var(--mut);margin-top:6px}
+.demo{font-size:11.5px;background:#fff3cd;color:#664d03;border-radius:6px;padding:6px}
+#wrap{flex:1;min-width:0;position:relative;background:#7d8a63}svg{width:100%;height:100%;display:block;touch-action:none;user-select:none}
+.bus{cursor:move;stroke:#fff;stroke-width:.8}.bus.sel{stroke:#f00;stroke-width:2}
+body.flujo .bus{opacity:.28}body.flujo #fondo{opacity:.55}
+#info{position:fixed;top:0;right:0;bottom:0;width:340px;max-width:90vw;background:var(--bg);border-left:1px solid var(--bd);box-shadow:-4px 0 16px #0002;padding:12px;box-sizing:border-box;overflow:auto;transform:translateX(105%);transition:transform .2s;z-index:5}
+body.infon #info{transform:none}#info h4{margin:12px 0 4px;font-size:12px;text-transform:uppercase;color:var(--mut)}#info p{margin:4px 0;font-size:13px;color:var(--mut)}
+.ley span{display:block;font-size:13px;margin:3px 0}.ley span::before{content:"";display:inline-block;width:22px;height:8px;margin-right:6px;background:var(--c);vertical-align:middle;border-radius:2px}
+#sx{display:none;position:absolute;top:8px;left:8px;z-index:4}body.side #bar{display:none}body.side #sx{display:block}
+@media(max-width:700px){#bar{position:fixed;inset:0 auto 0 0;z-index:6;background:var(--bg);width:220px;box-shadow:4px 0 16px #0003}}
+</style></head><body>
+<div id="bar">
+<button id="hide">« Ocultar barra</button>
+<div class="demo">Demo con datos ficticios. No usa información real de ningún patio.</div>
+<select id="patio"><option>Patio Demo Los Aromos</option></select>
+<div class="sec">Editar buses</div>
+<button class="h" id="rl">⟲ 5°</button><button class="h" id="rr">⟳ 5°</button>
+<button id="rst">Restablecer</button>
+<div class="sec">Simulación</div>
+<button id="sim" class="act">Detener simulación</button>
+<button class="h" id="bm">−</button><span class="t" id="bn">Buses x circuito: 4</span><button class="h" id="bp">+</button>
+<div class="sec">Vista</div>
+<button class="h" id="zi">＋</button><button class="h" id="zo">−</button><button class="h" id="zf">Ajustar</button>
+<button id="flu">Ver flujos</button>
+<button id="inf">ⓘ Info</button>
+</div>
+<div id="wrap"><button id="sx">☰ Herramientas</button>
+<svg id="s" viewBox="0 0 1000 640"><g id="fondo"></g><g id="cir"></g><g id="g"></g><g id="mov"></g></svg></div>
+<aside id="info"><div style="display:flex;justify-content:space-between;align-items:center"><b>Información</b><button id="ix">✕</button></div>
+<div class="ley"><h4>Tipos de bus</h4><span style="--c:#e6be00">A diésel 10,9 m</span><span style="--c:#00a000">B diésel 12,5 m</span><span style="--c:#e63c00">B eléctrico 12,5 m</span><span style="--c:#1e3fd9">Bus en circulación (simulación)</span></div>
+<h4>Qué hace el editor</h4>
+<p>Ubica cada bus sobre la foto satelital del patio a escala real, lo gira y lo colorea por tipo. Agrupa por zonas, dibuja circuitos de entrada y salida y sendas peatonales, y simula los buses circulando para detectar cruces y cuellos de botella.</p>
+<p>Exporta el plano a JSON, Excel (CSV), AutoCAD (DXF) y PNG por capas. Guarda versiones con historial y control de usuarios.</p>
+<h4>Cómo usar esta demo</h4>
+<p>Arrastra un bus para moverlo. Con uno elegido, Q/E o los botones ⟲ ⟳ lo giran. La rueda del mouse acerca y aleja. "Ver flujos" atenúa los buses estacionados para destacar los circuitos.</p>
+</aside>
+<script>
+const $=id=>document.getElementById(id),svg=$('s'),NS='http://www.w3.org/2000/svg';
+const el=(t,a,p)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);(p||svg).appendChild(e);return e};
+// Fondo ficticio
+const F=$('fondo');
+el('rect',{x:0,y:0,width:1000,height:640,fill:'#7d8a63'},F);
+el('polygon',{points:'70,60 930,60 950,580 90,600',fill:'#5f6063'},F);
+el('rect',{x:0,y:600,width:1000,height:40,fill:'#3d3e40'},F);
+for(let x=20;x<1000;x+=60)el('rect',{x,y:618,width:30,height:3,fill:'#ddd'},F);
+el('rect',{x:760,y:420,width:150,height:120,fill:'#b9b4a8',stroke:'#888'},F);
+el('text',{x:835,y:485,'font-size':15,'text-anchor':'middle',fill:'#333'},F).textContent='Oficinas';
+el('rect',{x:120,y:470,width:110,height:60,fill:'#9e9e9e',stroke:'#555'},F);
+el('text',{x:175,y:505,'font-size':13,'text-anchor':'middle',fill:'#222'},F).textContent='Lavado';
+el('rect',{x:540,y:90,width:330,height:14,fill:'none',stroke:'#4fc3f7','stroke-dasharray':'5 3'},F);
+el('text',{x:705,y:84,'font-size':12,'text-anchor':'middle',fill:'#e0f7fa'},F).textContent='Cargadores eléctricos';
+el('polyline',{points:'90,110 90,600',stroke:'#ffe082','stroke-width':6,fill:'none',opacity:.8},F);
+el('text',{x:100,y:592,'font-size':14,fill:'#ffeb3b'},F).textContent='Acceso';
+// Buses ficticios por zona
+const T={A:'#e6be00',B:'#00a000',E:'#e63c00'},L={A:36,B:41,E:41},D=[];
+const zona=(t,x0,y0,n,dx,dy,a)=>{for(let i=0;i<n;i++)D.push({t,x:x0+i*dx,y:y0+i*dy,a})};
+zona('E',570,140,30,10.5,0,0);zona('E',570,195,30,10.5,0,0);
+zona('B',170,140,26,10.5,0,0);zona('B',170,195,26,10.5,0,0);
+zona('B',180,300,24,10.5,0,0);zona('B',180,355,24,10.5,0,0);
+zona('A',560,320,16,10.5,0,0);zona('A',300,480,12,10.5,0,0);
+const INI=JSON.stringify(D);let sel=-1;
+function draw(){const g=$('g');g.innerHTML='';D.forEach((b,i)=>{const r=el('rect',{x:-4.2,y:-L[b.t]/2,width:8.4,height:L[b.t],rx:1.5,fill:T[b.t],class:'bus'+(i===sel?' sel':''),transform:`translate(${b.x} ${b.y}) rotate(${b.a})`},g);r.dataset.i=i})}
+draw();
+// Circuitos ficticios
+const C=[{col:'#ff9800',d:'M90 590 L90 120 Q90 100 120 100 L520 100 Q545 100 545 125 L545 255 Q545 275 520 275 L160 275 Q140 275 140 300 L140 430 Q140 450 165 450 L700 450 Q725 450 725 475 L725 580 L940 580'},
+ {col:'#00c853',d:'M90 590 L90 250 Q90 240 110 240 L520 240 Q535 240 535 255 L535 430 Q535 440 545 440 L740 440 Q760 440 760 420 L760 280 Q760 262 742 262 L560 262'}];
+const P=C.map(c=>{const p=el('path',{d:c.d,fill:'none',stroke:c.col,'stroke-width':4,'stroke-linejoin':'round'},$('cir'));
+ const len=p.getTotalLength();for(let s=40;s<len;s+=70){const a=p.getPointAtLength(s),b=p.getPointAtLength(s+1),ang=Math.atan2(b.y-a.y,b.x-a.x)*180/Math.PI;
+ el('polygon',{points:'-6,-4 6,0 -6,4',fill:'#fff',stroke:'#333','stroke-width':.6,transform:`translate(${a.x} ${a.y}) rotate(${ang})`},$('cir'))}return{p,len}});
+// Simulación
+let nb=4,run=true,t0=performance.now();const M=$('mov');
+function frame(now){M.innerHTML='';if(run){const tt=(now-t0)/1000;P.forEach((c,ci)=>{for(let k=0;k<nb;k++){const s=((tt*55+k*c.len/nb+ci*90)%c.len),a=c.p.getPointAtLength(s),b=c.p.getPointAtLength(Math.min(c.len,s+1)),ang=Math.atan2(b.y-a.y,b.x-a.x)*180/Math.PI;
+ const g=el('g',{transform:`translate(${a.x} ${a.y}) rotate(${ang})`},M),fl=Math.abs(ang)>90;el('rect',{x:-20,y:-5,width:40,height:10,rx:2,fill:'#1e3fd9',stroke:'#fff','stroke-width':1},g);
+ const tx=el('text',{x:0,y:3.5,transform:fl?'rotate(180)':'','font-size':9,'text-anchor':'middle',fill:'#fff','font-weight':700},g);tx.textContent=k+1}})}requestAnimationFrame(frame)}
+requestAnimationFrame(frame);
+$('sim').onclick=()=>{run=!run;$('sim').textContent=run?'Detener simulación':'Simular buses';$('sim').classList.toggle('act',run)};
+const upd=()=>$('bn').textContent='Buses x circuito: '+nb;$('bm').onclick=()=>{nb=Math.max(1,nb-1);upd()};$('bp').onclick=()=>{nb=Math.min(10,nb+1);upd()};
+// Arrastrar y girar
+const pt=e=>{const p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;return p.matrixTransform(svg.getScreenCTM().inverse())};
+let drag=null,pan=null;
+svg.addEventListener('pointerdown',e=>{const i=e.target.dataset&&e.target.dataset.i;if(i!==undefined){sel=+i;const p=pt(e);drag={dx:p.x-D[sel].x,dy:p.y-D[sel].y};draw()}else{sel=-1;draw();pan={x:e.clientX,y:e.clientY,v:vb.slice()}}});
+addEventListener('pointermove',e=>{if(drag){const p=pt(e);D[sel].x=p.x-drag.dx;D[sel].y=p.y-drag.dy;draw()}else if(pan){const r=svg.getBoundingClientRect(),k=Math.max(pan.v[2]/r.width,pan.v[3]/r.height);setV([pan.v[0]-(e.clientX-pan.x)*k,pan.v[1]-(e.clientY-pan.y)*k,pan.v[2],pan.v[3]])}});
+addEventListener('pointerup',()=>{drag=null;pan=null});
+const rot=d=>{if(sel>=0){D[sel].a+=d;draw()}};$('rl').onclick=()=>rot(-5);$('rr').onclick=()=>rot(5);
+addEventListener('keydown',e=>{if(e.key==='q'||e.key==='Q')rot(-5);if(e.key==='e'||e.key==='E')rot(5)});
+$('rst').onclick=()=>{D.splice(0,D.length,...JSON.parse(INI));sel=-1;draw()};
+// Zoom
+let vb=[0,0,1000,640];const setV=v=>{vb=v;svg.setAttribute('viewBox',v.join(' '))};
+const zoom=(f,cx,cy)=>{const w=Math.min(1000,Math.max(100,vb[2]/f)),h=w*0.64;if(cx===undefined){cx=vb[0]+vb[2]/2;cy=vb[1]+vb[3]/2}const rx=(cx-vb[0])/vb[2],ry=(cy-vb[1])/vb[3];setV(w>=1000?[0,0,1000,640]:[cx-rx*w,cy-ry*h,w,h])};
+svg.addEventListener('wheel',e=>{e.preventDefault();const p=pt(e);zoom(e.deltaY<0?1.2:1/1.2,p.x,p.y)},{passive:false});
+$('zi').onclick=()=>zoom(1.5);$('zo').onclick=()=>zoom(1/1.5);$('zf').onclick=()=>setV([0,0,1000,640]);
+// Paneles
+$('flu').onclick=()=>$('flu').classList.toggle('act',document.body.classList.toggle('flujo'));
+$('inf').onclick=()=>document.body.classList.toggle('infon');$('ix').onclick=()=>document.body.classList.remove('infon');
+$('hide').onclick=()=>document.body.classList.add('side');$('sx').onclick=()=>document.body.classList.remove('side');
+if(innerWidth<=700)document.body.classList.add('side');
+</script></body></html>
